@@ -134,7 +134,9 @@
     var sb = getClient();
     if (!sb || !eventQueue.length) return;
     var batch = eventQueue.splice(0, eventQueue.length);
-    sb.from('analytics_events').insert(batch).then(function () {}, function () {});
+    sb.from('analytics_events').insert(batch).then(function (r) {
+      if (r && r.error) console.warn('Analytics event insert error:', r.error.message);
+    });
   }
 
   function updateSessionStats() {
@@ -185,7 +187,26 @@
         max_scroll_pct: maxScrollPct,
         last_seen_at: new Date().toISOString()
       };
-      sb.from('visitor_sessions').upsert([sessionRow], { onConflict: 'session_id' }).then(function () {}, function () {});
+      var createdKey = 'rivaniSessionCreated_' + sid;
+      var alreadyCreated = false;
+      try { alreadyCreated = sessionStorage.getItem(createdKey) === '1'; } catch (e) {}
+
+      if (alreadyCreated) {
+        sb.from('visitor_sessions').update({
+          last_seen_at: new Date().toISOString(),
+          max_scroll_pct: maxScrollPct
+        }).eq('session_id', sid).then(function (r) {
+          if (r && r.error) console.warn('Analytics session update error:', r.error.message);
+        });
+      } else {
+        sb.from('visitor_sessions').insert([sessionRow]).then(function (r) {
+          if (r && r.error) {
+            console.warn('Analytics session insert error:', r.error.message);
+          } else {
+            try { sessionStorage.setItem(createdKey, '1'); } catch (e) {}
+          }
+        });
+      }
     });
 
     queueEvent({ event_type: 'page_view', meta: { path: window.location.pathname || '/' } });
