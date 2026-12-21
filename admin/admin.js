@@ -735,11 +735,14 @@
   }
 
   function moveArtworkOrder(fromIdx, toIdx) {
-    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= state.artworks.length || toIdx >= state.artworks.length) {
+    var active = state.artworks.filter(function (a) { return (a.status || 'published').toLowerCase() !== 'deleted'; });
+    var deleted = state.artworks.filter(function (a) { return (a.status || 'published').toLowerCase() === 'deleted'; });
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= active.length || toIdx >= active.length) {
       return;
     }
-    var moved = state.artworks.splice(fromIdx, 1)[0];
-    state.artworks.splice(toIdx, 0, moved);
+    var moved = active.splice(fromIdx, 1)[0];
+    active.splice(toIdx, 0, moved);
+    state.artworks = active.concat(deleted);
     state.artworks.forEach(function (a, i) { a.display_order = i + 1; });
     state.orderDirty = true;
     renderSiteControls();
@@ -1000,13 +1003,13 @@
       return;
     }
 
-    var totalCount = state.artworks.length;
+    var totalCount = list.length;
     grid.innerHTML = list.map(function (a, idx) {
       var st = (a.status || 'published').toLowerCase();
       var isAi = !!a.is_ai_generated;
       var orderControlsHtml = '';
       if (canReorder) {
-        var posOpts = state.artworks.map(function (_item, posIdx) {
+        var posOpts = list.map(function (_item, posIdx) {
           return '<option value="' + posIdx + '" ' + (posIdx === idx ? 'selected' : '') + '>Order #' + (posIdx + 1) + '</option>';
         }).join('');
         orderControlsHtml = [
@@ -1032,7 +1035,7 @@
         (isOpenCall ? '    <span class="opencall-pill">Open Call</span>' : ''),
         (isAi ? '    <span class="ai-pill">AI Image</span>' : ''),
         (tierVal ? '    <span class="tier-pill ' + getTierClass(tierVal) + '">' + escapeHtml(tierVal.replace(/^Rivani\s+/i, '')) + '</span>' : ''),
-        '    <span class="id-pill">#' + a.id + '</span>',
+        '    <span class="id-pill">#' + (canReorder ? (idx + 1) : (a.display_order || (idx + 1))) + ' <span style="opacity:0.65;font-weight:400;">(ID ' + a.id + ')</span></span>',
         '  </div>',
         '  <div class="col-card-body">',
         '    <div class="col-card-cat">' + escapeHtml(a.category) + '</div>',
@@ -1939,7 +1942,7 @@
         '  <div class="col-card-img">',
         '    <img loading="lazy" src="' + escapeHtml(formatImgUrl(a.image)) + '" alt="' + escapeHtml(a.title) + '" />',
         '    <span class="status-pill draft">Recycle Bin</span>',
-        '    <span class="id-pill">#' + a.id + '</span>',
+        '    <span class="id-pill">ID #' + a.id + '</span>',
         '  </div>',
         '  <div class="col-card-body">',
         '    <div class="col-card-cat">' + escapeHtml(a.category) + '</div>',
